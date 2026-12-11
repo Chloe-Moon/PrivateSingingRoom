@@ -52,6 +52,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 audio{width:100%;margin-top:8px}
 .help li{margin-bottom:8px;color:var(--mute)}.help b{color:var(--ink)}
 .stat{font-variant-numeric:tabular-nums}
+.tnote{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-size:clamp(56px,12vw,96px);line-height:1;text-align:center;margin-top:6px;transition:color .15s}
+.tnote.ok{color:var(--sup)}.tnote.off{color:var(--acc)}
+.tsub{text-align:center;color:var(--mute);font-size:15px;min-height:1.5em}
+.meter{position:relative;height:18px;background:#0b171c;border-radius:9px;margin:16px 0 4px}
+.meter .zone{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(95,211,188,.28);border-radius:9px}
+.meter i{position:absolute;top:-5px;bottom:-5px;width:5px;margin-left:-2px;left:50%;background:var(--acc);border-radius:3px;transition:left .08s}
+.tscale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.sels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:12px 0}
 @media(max-width:760px){.stage,.two{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -79,6 +87,31 @@ audio{width:100%;margin-top:8px}
 </section>
 
 <section class="band" style="padding-top:0">
+  <h2>튜너 & 음정 보정</h2>
+  <p class="lead">튜너는 지금 부르는 음이 무엇인지, 정확한 음보다 높은지 낮은지 보여줘요. 음정 보정(오토튠)을 켜면 살짝 벗어난 음을 가장 가까운 정확한 음으로 끌어당겨요.</p>
+  <div class="two">
+    <div class="card">
+      <h3>튜너</h3>
+      <div class="tnote" id="tNote">—</div>
+      <div class="tsub" id="tSub">마이크를 켜고 "아~" 하고 길게 불러보세요</div>
+      <div class="meter" aria-hidden="true"><span class="zone"></span><i id="tNeedle"></i></div>
+      <div class="tscale"><span>낮음 ◀</span><span>정확</span><span>▶ 높음</span></div>
+      <div class="small stat" id="tTarget" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>음정 보정 (오토튠)<span class="exp">실험적</span></h3>
+      <p>보정 속도가 느리면 자연스럽게 살짝 잡아주고, 0에 가까울수록 음이 뚝뚝 끊기는 "기계음"이 돼요. 노래 키를 모르면 "모름"으로 두세요.</p>
+      <button id="atBtn">음정 보정: 꺼짐</button>
+      <div class="sels">
+        <label class="f">노래 키<select id="keySel"></select></label>
+        <label class="f">장조 / 단조<select id="scaleSel"><option value="0">장조 (밝은 노래)</option><option value="1">단조 (슬픈 노래)</option></select></label>
+      </div>
+      <div id="atSl"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
   <h2>원클릭 프리셋</h2>
   <p class="lead">잘 모르겠으면 여기서 골라보세요. 고른 뒤 아래 슬라이더로 취향껏 조금씩 바꾸면 돼요.</p>
   <div class="chips" id="presets"></div>
@@ -97,6 +130,15 @@ audio{width:100%;margin-top:8px}
       <div class="yt" id="ytBox"><div class="ph">영상을 불러오면 여기서 재생돼요</div></div>
       <div class="sl" style="margin-top:10px"><span>유튜브 볼륨</span><output id="ytVolO">70%</output><input type="range" id="ytVol" min="0" max="100" value="70"></div>
       <div class="small" id="ytMsg">유튜브 소리는 브라우저 보안 때문에 이 페이지의 효과를 거칠 수 없어요. 그래서 목소리(효과 적용)와 MR이 따로 나란히 재생돼요.</div>
+      <h3 style="margin-top:18px">유튜브 MR 키 바꾸기<span class="exp">실험적 · PC 크롬/엣지</span></h3>
+      <p>위 플레이어로는 키를 못 바꿔요. 대신 유튜브를 다른 탭에서 틀고 그 탭 소리를 이 페이지로 가져오면, 오른쪽 "MR 키"로 키를 바꿀 수 있어요.</p>
+      <ol class="small" style="padding-left:20px;margin:0 0 10px">
+        <li>위에서 영상을 불러온 뒤 "새 탭에서 열기"를 눌러 유튜브 탭에서 재생해요.</li>
+        <li>여기로 돌아와 아래 버튼을 누르고, 창이 뜨면 "Chrome 탭"에서 그 유튜브 탭을 골라요.</li>
+        <li><b>"탭 오디오도 공유"</b>가 켜져 있는지 확인하고 "공유"를 눌러요.</li>
+      </ol>
+      <div class="row"><button id="tabBtn">유튜브 탭 소리 가져오기</button><a class="btn" id="ytOpen" target="_blank" rel="noopener" hidden>새 탭에서 열기</a></div>
+      <div class="small" id="tabMsg" style="margin-top:6px"></div>
     </div>
     <div class="card">
       <h3>내 MR 파일 <span class="exp">더 많은 기능</span></h3>
@@ -122,6 +164,7 @@ audio{width:100%;margin-top:8px}
     <li><b>블루투스 마이크</b>는 컴퓨터/폰 설정에서 먼저 연결하면 위 "마이크 선택"에 나와요. 다만 블루투스 헤드셋은 마이크를 켜는 순간 음질이 전화 통화 수준으로 떨어지는 경우가 많아요(기기 문제라 웹에서 못 고쳐요).</li>
     <li><b>지연(딜레이)</b>: 위 정보 줄의 "지연"이 대략 20ms 아래면 자연스럽고, 50ms를 넘으면 내 목소리가 늦게 들려서 노래하기 어색해요.</li>
     <li><b>유튜브 영상이 안 나오면</b>: 영상 주인이 "다른 사이트에서 재생 금지"를 걸어둔 경우이거나, 이 파일을 더블클릭으로 열어서(주소가 file:// 로 시작) 유튜브가 막는 경우예요. 그럴 땐 "유튜브에서 열기" 버튼으로 다른 탭에 틀고 여기서는 마이크만 쓰면 돼요.</li>
+    <li><b>음정 보정</b>은 반음 정도 살짝 벗어난 음을 잡아주는 기능이에요. 아예 다른 음을 부르면 그 근처의 다른 음으로 맞춰질 수 있어요. 노래 키를 잘못 고르면 엉뚱한 음으로 끌려가니, 모르면 "모름"으로 두세요.</li>
     <li><b>키 조절</b>은 실험 기능이라 많이 올리거나 내리면 소리가 살짝 울렁거릴 수 있어요.</li>
   </ul>
 </section>
@@ -129,7 +172,7 @@ audio{width:100%;margin-top:8px}
 <script>
 {
 const $=id=>document.getElementById(id);
-const DEF={inGain:100,pitch:0,lowcut:80,low:0,mid:0,high:0,thr:-24,ratio:4,echoMix:25,echoTime:200,echoFb:30,revMix:25,revSize:2,master:90,mrVol:80,mrKey:0};
+const DEF={inGain:100,pitch:0,lowcut:80,low:0,mid:0,high:0,thr:-24,ratio:4,echoMix:25,echoTime:200,echoFb:30,revMix:25,revSize:2,master:90,mrVol:80,mrKey:0,atOn:0,atSpeed:80,atAmt:80,key:-1,scale:0};
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem('krk-set')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('krk-set',JSON.stringify(S))}catch(e){}};
@@ -150,7 +193,9 @@ const SL={
  revSize:['공간 크기',0.3,6,0.1,v=>v.toFixed(1)+' 초'],
  master:['전체 볼륨',0,150,1,pct],
  mrVol:['MR 볼륨',0,150,1,pct],
- mrKey:['MR 키',-6,6,1,st]
+ mrKey:['MR 키',-6,6,1,st],
+ atSpeed:['보정 속도',0,300,5,v=>v<=10?'즉시 (기계음)':v+' ms'],
+ atAmt:['보정 세기',0,100,5,pct]
 };
 const CARDS=[
  ['마이크 볼륨','마이크 소리가 너무 작거나 크면 여기서 맞춰요. 위 미터가 노래할 때 초록~노랑이면 적당해요.',['inGain','master']],
@@ -168,11 +213,17 @@ const PRE=[
  ['콘서트홀','큰 공연장에서 부르는 느낌. 울림이 길게 남아요.',{echoMix:10,echoTime:300,echoFb:20,revMix:60,revSize:5}],
  ['또렷하게 (랩/댄스)','울림을 줄이고 발음이 잘 들리게. 빠른 노래나 랩에 좋아요.',{echoMix:0,revMix:12,revSize:0.8,mid:5,high:2,lowcut:120,thr:-32,ratio:6}],
  ['목욕탕','짧고 촘촘한 메아리가 많은 재미용 소리.',{echoMix:30,echoTime:90,echoFb:55,revMix:70,revSize:2.5}],
- ['라디오/전화','옛날 라디오처럼 가운데 소리만 남겨요.',{echoMix:0,revMix:5,lowcut:300,low:-12,mid:8,high:-12,thr:-35,ratio:10}]
+ ['라디오/전화','옛날 라디오처럼 가운데 소리만 남겨요.',{echoMix:0,revMix:5,lowcut:300,low:-12,mid:8,high:-12,thr:-35,ratio:10}],
+ ['살짝 보정','노래방 소리에 음정 보정을 자연스럽게 더했어요. 흔들리는 음을 조금 잡아줘요.',{echoMix:30,echoTime:170,echoFb:30,revMix:22,revSize:1.6,mid:2,high:2,atOn:1,atSpeed:90,atAmt:70}],
+ ['기계음','음이 계단처럼 뚝뚝 끊기는 오토튠 효과. 일부러 쓰는 기계음 소리예요.',{echoMix:10,echoTime:250,echoFb:20,revMix:20,revSize:1.5,high:3,atOn:1,atSpeed:0,atAmt:100}]
 ];
 const slHTML=k=>{const[l,mn,mx,sp,f]=SL[k];return `<div class="sl"><label for="s_${k}">${l}</label><output id="o_${k}">${f(+S[k])}</output><input type="range" id="s_${k}" data-k="${k}" min="${mn}" max="${mx}" step="${sp}" value="${S[k]}"></div>`};
 $('cards').innerHTML=CARDS.map(([t,d,ks,x])=>`<div class="card"><h3>${t}${x?'<span class="exp">실험적</span>':''}</h3><p>${d}</p>${ks.map(slHTML).join('')}</div>`).join('');
-$('mrSl').innerHTML=slHTML('mrVol')+slHTML('mrKey')+'<div class="small">MR 키는 실험 기능이에요. 빠르기는 그대로 두고 음높이만 바꿔요.</div>';
+$('mrSl').innerHTML=slHTML('mrVol')+slHTML('mrKey')+'<div class="small">MR 키는 실험 기능이에요. 빠르기는 그대로 두고 음높이만 바꿔요. 왼쪽에서 가져온 유튜브 탭 소리에도 똑같이 적용돼요.</div>';
+$('atSl').innerHTML=slHTML('atSpeed')+slHTML('atAmt');
+const NN=['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시'],NL=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+$('keySel').innerHTML='<option value="-1">모름 (반음 12개 모두)</option>'+NL.map((l,i)=>`<option value="${i}">${l} (${NN[i]})</option>`).join('');
+$('keySel').value=S.key;$('scaleSel').value=S.scale;
 $('presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
 
 let A=null; // audio graph
@@ -226,7 +277,7 @@ let irT=0;
 function apply(k,now){
  if(!A)return;const v=+S[k],t=A.ctx.currentTime,set=(p,x)=>now?p.value=x:p.setTargetAtTime(x,t,0.03);
  const pr=(node,x)=>{if(A.worklet)set(node.parameters.get('ratio'),Math.pow(2,x/12))};
- ({inGain:()=>set(A.inG.gain,v/100),pitch:()=>pr(A.pitch,v),lowcut:()=>set(A.hp.frequency,v),low:()=>set(A.lowS.gain,v),mid:()=>set(A.peak.gain,v),high:()=>set(A.highS.gain,v),
+ ({inGain:()=>set(A.inG.gain,v/100),pitch:()=>{if(!S.atOn)pr(A.pitch,v)},lowcut:()=>set(A.hp.frequency,v),low:()=>set(A.lowS.gain,v),mid:()=>set(A.peak.gain,v),high:()=>set(A.highS.gain,v),
   thr:()=>set(A.comp.threshold,v),ratio:()=>set(A.comp.ratio,v),echoMix:()=>set(A.echoWet.gain,v/100),echoTime:()=>set(A.delay.delayTime,v/1000),echoFb:()=>set(A.fb.gain,v/100),
   revMix:()=>set(A.revWet.gain,v/100*1.4),revSize:()=>{clearTimeout(irT);irT=setTimeout(()=>A.conv.buffer=makeIR(A.ctx,v),now?0:150)},
   master:()=>set(A.master.gain,v/100),mrVol:()=>set(A.mrG.gain,v/100),mrKey:()=>pr(A.mrPitch,v)}[k]||(()=>{}))()}
@@ -235,8 +286,8 @@ function setVal(k,v){S[k]=v;const e=$('s_'+k);if(e){e.value=v;$('o_'+k).textCont
 document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;setVal(k,+e.target.value);save();
  document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('sel'))});
 $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.p];
- const keep={inGain:S.inGain,pitch:S.pitch,master:S.master,mrVol:S.mrVol,mrKey:S.mrKey};
- const nv=Object.assign({},DEF,p[2],keep);Object.keys(SL).forEach(k=>setVal(k,nv[k]));save();
+ const keep={inGain:S.inGain,pitch:S.pitch,master:S.master,mrVol:S.mrVol,mrKey:S.mrKey,key:S.key,scale:S.scale};
+ const nv=Object.assign({},DEF,p[2],keep);Object.keys(SL).forEach(k=>setVal(k,nv[k]));setAt(nv.atOn);save();
  document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('sel',x===b));$('pdesc').textContent=p[0]+': '+p[1]});
 
 // ---- mic ----
@@ -291,6 +342,63 @@ function draw(){requestAnimationFrame(draw);
  if(lo>0.97){g2.fillStyle='#ff6b5a';g2.fillText('소리가 너무 커요! 볼륨을 줄이세요',14,44)}}
 draw();
 
+// ---- tuner + pitch correction ----
+const SCALES=[[0,2,4,5,7,9,11],[0,2,3,5,7,8,10]];
+const tb=new Float32Array(2048),yd=new Float32Array(1024);
+function yin(buf,sr){const N=1024,minT=Math.floor(sr/1100),maxT=Math.min(N-1,Math.floor(sr/70));
+ for(let t=1;t<=maxT;t++){let s=0;for(let i=0;i<N;i++){const x=buf[i]-buf[i+t];s+=x*x}yd[t]=s}
+ let run=0;for(let t=1;t<=maxT;t++){run+=yd[t];yd[t]=run?yd[t]*t/run:1}
+ let t=minT;for(;t<=maxT;t++){if(yd[t]<0.15){while(t+1<=maxT&&yd[t+1]<yd[t])t++;break}}
+ if(t>maxT)return-1;
+ const a=yd[t-1],b=yd[t],c=t+1<=maxT?yd[t+1]:b,den=a-2*b+c,sh=den?(a-c)/(2*den):0;
+ return sr/(t+sh)}
+const inScale=n=>{if(+S.key<0)return true;return SCALES[+S.scale].includes(((n-+S.key)%12+12)%12)};
+function nearest(m){let best=Math.round(m),bd=99;for(let n=Math.floor(m)-3;n<=Math.ceil(m)+3;n++){if(inScale(n)&&Math.abs(n-m)<bd){bd=Math.abs(n-m);best=n}}return best}
+const nName=n=>NN[(n%12+12)%12]+' '+NL[(n%12+12)%12]+(Math.floor(n/12)-1);
+let silent=0;
+function setRatio(r,tau){if(A&&A.worklet)A.pitch.parameters.get('ratio').setTargetAtTime(r,A.ctx.currentTime,tau)}
+function setAt(on){S.atOn=on?1:0;$('atBtn').textContent='음정 보정: '+(on?'켜짐':'꺼짐');$('atBtn').classList.toggle('on',!!on);
+ if(!on)setRatio(Math.pow(2,S.pitch/12),0.03);save()}
+$('atBtn').addEventListener('click',()=>{setAt(!S.atOn);document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('sel'))});
+$('keySel').addEventListener('change',e=>{S.key=+e.target.value;save()});
+$('scaleSel').addEventListener('change',e=>{S.scale=+e.target.value;save()});
+setAt(S.atOn);
+function tick(){
+ if(!A||!stream)return;
+ A.anIn.getFloatTimeDomainData(tb);
+ let s=0;for(let i=0;i<1024;i++)s+=tb[i]*tb[i];const rms=Math.sqrt(s/1024);
+ const f=rms>0.008?yin(tb,A.ctx.sampleRate):-1;
+ const base=Math.pow(2,S.pitch/12);
+ if(f<0){if(++silent>8){$('tNote').textContent='—';$('tNote').className='tnote';$('tSub').textContent='소리를 기다리는 중…';$('tTarget').textContent='';$('tNeedle').style.left='50%';if(S.atOn)setRatio(base,0.05)}return}
+ silent=0;
+ const m=69+12*Math.log2(f/440),n=Math.round(m),cents=Math.round((m-n)*100);
+ $('tNote').textContent=NN[(n%12+12)%12];$('tNote').className='tnote '+(Math.abs(cents)<=10?'ok':Math.abs(cents)>=25?'off':'');
+ $('tSub').textContent=nName(n)+' · '+(Math.abs(cents)<=10?'정확해요!':cents>0?cents+'센트 높아요':(-cents)+'센트 낮아요')+' · '+Math.round(f)+' Hz';
+ $('tNeedle').style.left=(50+cents)+'%';
+ if(S.atOn){const tg=nearest(m),corr=(tg-m)*S.atAmt/100;
+  setRatio(base*Math.pow(2,corr/12),Math.max(0.002,S.atSpeed/1000/3));
+  $('tTarget').textContent='보정 목표: '+nName(tg)+(+S.key<0?'':' ('+NL[S.key]+(+S.scale?' 단조':' 장조')+' 기준)')}
+ else $('tTarget').textContent=''}
+setInterval(tick,25);
+
+// ---- YouTube tab capture ----
+let tabStream=null,tabSrc=null;
+function stopTab(){if(tabStream)tabStream.getTracks().forEach(t=>t.stop());if(tabSrc)tabSrc.disconnect();tabStream=tabSrc=null;
+ $('tabBtn').textContent='유튜브 탭 소리 가져오기';$('tabBtn').classList.remove('on');$('tabMsg').textContent='연결을 끊었어요. 유튜브 탭 소리가 다시 원래대로 나와요.'}
+$('tabBtn').addEventListener('click',async()=>{
+ if(tabStream){stopTab();return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){$('tabMsg').textContent='이 브라우저(특히 휴대폰)에서는 탭 소리를 가져올 수 없어요. PC의 크롬이나 엣지에서 해주세요.';return}
+ const a=await initCtx();await a.ctx.resume();
+ try{tabStream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false},selfBrowserSurface:'exclude',preferCurrentTab:false,systemAudio:'exclude'})}
+ catch(e){$('tabMsg').textContent='탭 공유가 취소됐어요.';return}
+ const at=tabStream.getAudioTracks()[0];
+ if(!at){tabStream.getTracks().forEach(t=>t.stop());tabStream=null;$('tabMsg').textContent='소리가 함께 공유되지 않았어요. 다시 누르고 "Chrome 탭"을 고른 뒤 "탭 오디오도 공유"를 켜주세요.';return}
+ tabSrc=a.ctx.createMediaStreamSource(new MediaStream([at]));tabSrc.connect(a.mrPitch);
+ at.addEventListener('ended',stopTab);tabStream.getVideoTracks().forEach(v=>v.addEventListener('ended',stopTab));
+ if(yt&&yt.pauseVideo)yt.pauseVideo();
+ $('tabBtn').textContent='탭 소리 연결 끊기';$('tabBtn').classList.add('on');
+ $('tabMsg').textContent='연결됐어요! 유튜브 소리가 이제 이 페이지를 거쳐 나와요. 오른쪽 "MR 키"와 "MR 볼륨"으로 조절하세요. 녹음에도 반주가 같이 담겨요.'});
+
 // ---- MR file ----
 let mrSrc=null;
 $('mrFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const a=await initCtx();await a.ctx.resume();
@@ -305,6 +413,7 @@ const q=$('q');q.addEventListener('input',()=>$('searchA').href='https://www.you
 function ytFallback(id,why){$('ytMsg').innerHTML='';const p=document.createElement('span');p.textContent=why+' ';const a=document.createElement('a');a.className='btn';a.target='_blank';a.rel='noopener';a.href='https://www.youtube.com/watch?v='+id;a.textContent='유튜브에서 열기';$('ytMsg').append(p,a)}
 $('loadYt').addEventListener('click',async()=>{const id=ytId($('url').value);if(!id){$('ytMsg').textContent='유튜브 주소를 알아보지 못했어요. 영상 페이지 주소를 그대로 붙여넣어 주세요.';return}
  if(A)A.ctx.resume();
+ $('ytOpen').href='https://www.youtube.com/watch?v='+id;$('ytOpen').hidden=false;
  try{await loadApi()}catch(e){ytFallback(id,'유튜브 플레이어를 불러오지 못했어요(인터넷 연결 확인).');return}
  if(yt){yt.loadVideoById(id);return}
  $('ytBox').innerHTML='<div id="ytP"></div>';
