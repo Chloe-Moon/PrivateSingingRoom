@@ -11,7 +11,7 @@ export const DEF = { inGain: 100, pitch: 0, lowcut: 80, low: 0, mid: 0, high: 0,
 
 // [이름, 최소, 최대, 간격, 표시]
 export const SL = {
-  inGain: ['마이크 볼륨', 0, 300, 5, pct], master: ['전체 볼륨', 0, 150, 1, pct],
+  inGain: ['마이크 볼륨', 0, 1000, 10, pct], master: ['전체 볼륨', 0, 300, 1, pct],
   echoMix: ['에코 양', 0, 100, 1, pct], echoTime: ['에코 간격', 40, 800, 10, v => v + ' ms'], echoFb: ['에코 반복 횟수', 0, 90, 1, pct],
   revMix: ['울림 양', 0, 100, 1, pct], revSize: ['공간 크기', 0.3, 6, 0.1, v => (+v).toFixed(1) + ' 초'],
   low: ['저음 (따뜻함)', -12, 12, 1, db], mid: ['중고음 (또렷함)', -12, 12, 1, db], high: ['고음 (공기감, 반짝임)', -12, 12, 1, db],
@@ -23,7 +23,7 @@ export const SL = {
 
 // [제목, 설명, 슬라이더, 실험적]
 export const GROUPS = [
-  ['마이크', '마이크 소리가 너무 작거나 크면 여기서 맞춰요.', ['inGain', 'master']],
+  ['마이크', '마이크 소리가 너무 작거나 크면 여기서 맞춰요. 너무 크게 올려도 소리가 깨지지 않게 자동으로 꼭대기를 눌러 줘요.', ['inGain', 'master']],
   ['에코', '노래방 하면 떠오르는 울려 퍼지는 소리. 간격이 짧으면 꽉 찬 느낌, 길면 산에서 외치는 느낌이에요.', ['echoMix', 'echoTime', 'echoFb']],
   ['리버브 (공간 울림)', '큰 홀에서 부르는 것처럼 소리를 부드럽게 감싸 줘요.', ['revMix', 'revSize']],
   ['EQ (음색)', '목소리가 답답하면 고음을, 얇으면 저음을 올려 보세요.', ['low', 'mid', 'high']],
@@ -47,6 +47,21 @@ const PERSONAL = ['inGain', 'pitch', 'master', 'mrVol', 'mrKey'];
 
 const presetValues = i => ({ ...DEF, ...PRESETS[i][2] });
 export const V = { ...presetValues(settings.preset), ...settings.values };
+
+// 휴대폰 첫 실행(또는 이 업데이트 후 첫 실행): 휴대폰 마이크는 작고 반주는 커서 기본값을 맞춰 둬요.
+if (isMobile() && !settings.mobileTuned) {
+  V.mrVol = Math.min(V.mrVol, 50);
+  V.inGain = Math.max(V.inGain, 200);
+  settings.mobileTuned = true;
+  settings.values = { ...V };
+  saveSettings();
+}
+// 음성 모드: 휴대폰 OS의 통화용 마이크 처리(자동 음량 + 반향 제거)를 켜요. 휴대폰에선 기본으로 켜져요.
+export const voiceMode = () => settings.voiceMode ?? isMobile();
+export async function setVoiceMode(on) {
+  settings.voiceMode = on; saveSettings();
+  if (mic.stream) await startMic();
+}
 
 // ---------- graph ----------
 const PITCH_SRC = `class PS extends AudioWorkletProcessor{
@@ -87,7 +102,7 @@ export function ensureAudio() {
     const mkPitch = () => worklet ? new AudioWorkletNode(ctx, 'ps') : G(1);
     const a = {
       ctx, worklet, inG: G(1), pitch: mkPitch(), hp: ctx.createBiquadFilter(), lowS: ctx.createBiquadFilter(), peak: ctx.createBiquadFilter(), highS: ctx.createBiquadFilter(), comp: ctx.createDynamicsCompressor(),
-      dry: G(1), delay: ctx.createDelay(2), fb: G(.3), eLP: ctx.createBiquadFilter(), echoWet: G(.25), conv: ctx.createConvolver(), revWet: G(.25), master: G(.9), mon: G(1),
+      dry: G(1), delay: ctx.createDelay(2), fb: G(.3), eLP: ctx.createBiquadFilter(), echoWet: G(.25), conv: ctx.createConvolver(), revWet: G(.25), master: G(.9), lim: ctx.createDynamicsCompressor(), mon: G(1),
       anIn: ctx.createAnalyser(), anOut: ctx.createAnalyser(), anMix: ctx.createAnalyser(), rec: ctx.createMediaStreamDestination(), mrPitch: mkPitch(), mrG: G(.8),
     };
     a.hp.type = 'highpass'; a.hp.Q.value = 0.7; a.lowS.type = 'lowshelf'; a.lowS.frequency.value = 200; a.peak.type = 'peaking'; a.peak.frequency.value = 2800; a.peak.Q.value = 0.9; a.highS.type = 'highshelf'; a.highS.frequency.value = 9000;
@@ -97,7 +112,10 @@ export function ensureAudio() {
     a.comp.connect(a.dry); a.dry.connect(a.master);
     a.comp.connect(a.delay); a.delay.connect(a.eLP); a.eLP.connect(a.fb); a.fb.connect(a.delay); a.eLP.connect(a.echoWet); a.echoWet.connect(a.master);
     a.comp.connect(a.conv); a.conv.connect(a.revWet); a.revWet.connect(a.master);
-    a.master.connect(a.anOut); a.master.connect(a.anMix); a.master.connect(a.mon); a.mon.connect(ctx.destination); a.master.connect(a.rec);
+    // 마지막 리미터: 볼륨을 크게 올려도 소리가 깨지지 않게 꼭대기만 눌러요.
+    a.lim.threshold.value = -3; a.lim.knee.value = 0; a.lim.ratio.value = 20; a.lim.attack.value = 0.002; a.lim.release.value = 0.12;
+    a.master.connect(a.lim);
+    a.lim.connect(a.anOut); a.lim.connect(a.anMix); a.lim.connect(a.mon); a.mon.connect(ctx.destination); a.lim.connect(a.rec);
     a.mrPitch.connect(a.mrG); a.mrG.connect(ctx.destination); a.mrG.connect(a.rec); a.mrG.connect(a.anMix);
     a.mon.gain.value = settings.monitor ? 1 : 0;
     A = a;
@@ -152,9 +170,11 @@ export async function startMic() {
   const a = await ensureAudio();
   await a.ctx.resume();
   stopMic(true);
-  // PC: 원음 그대로(지연·왜곡 최소). 휴대폰: 마이크 소리가 작아서 자동 음량 조절을 켜요.
-  const mobile = isMobile();
-  const c = { echoCancellation: false, noiseSuppression: false, autoGainControl: mobile, latency: 0 };
+  // 기본(PC): 원음 그대로(지연·왜곡 최소).
+  // 음성 모드(휴대폰 기본): 휴대폰은 OS의 통화용 처리를 거쳐야 마이크 소리가 제대로 커져서
+  // 자동 음량 조절 + 반향 제거를 켜요. 잡음 제거는 노래 소리를 뭉개서 꺼 둬요.
+  const vm = voiceMode();
+  const c = { echoCancellation: vm, noiseSuppression: false, autoGainControl: vm, latency: 0 };
   if (settings.mic) c.deviceId = { exact: settings.mic };
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
