@@ -7,7 +7,7 @@ import { emit, isMobile } from './util.js';
 
 const pct = v => v + '%', db = v => (v > 0 ? '+' : '') + v + ' dB', st = v => (v > 0 ? '+' : '') + v + ' 반음';
 
-export const DEF = { inGain: 100, pitch: 0, lowcut: 80, low: 0, mid: 0, high: 0, thr: -24, ratio: 4, echoMix: 25, echoTime: 200, echoFb: 30, revMix: 25, revSize: 2, master: 90, mrVol: 80, mrKey: 0 };
+export const DEF = { inGain: 100, pitch: 0, lowcut: 80, low: 0, mid: 0, high: 0, thr: -24, ratio: 4, echoMix: 25, echoTime: 200, echoFb: 30, revMix: 25, revSize: 2, master: 90, mrVol: 80, mrKey: 0, gate: -55 };
 
 // [이름, 최소, 최대, 간격, 표시]
 export const SL = {
@@ -16,6 +16,7 @@ export const SL = {
   revMix: ['울림 양', 0, 100, 1, pct], revSize: ['공간 크기', 0.3, 6, 0.1, v => (+v).toFixed(1) + ' 초'],
   low: ['저음 (따뜻함)', -12, 12, 1, db], mid: ['중고음 (또렷함)', -12, 12, 1, db], high: ['고음 (공기감, 반짝임)', -12, 12, 1, db],
   lowcut: ['저음 잡음 컷', 20, 300, 5, v => v + ' Hz'],
+  gate: ['문턱 (높일수록 더 많이 잘라요)', -80, -20, 1, v => (v <= -80 ? '꺼짐' : v + ' dB')],
   thr: ['적용 강도', -60, 0, 1, v => v + ' dB'], ratio: ['누르는 정도', 1, 20, 0.5, v => v + ' : 1'],
   pitch: ['목소리 키', -6, 6, 1, st],
   mrVol: ['반주 볼륨', 0, 150, 1, pct], mrKey: ['반주 키 (MP3만)', -6, 6, 1, st],
@@ -27,6 +28,7 @@ export const GROUPS = [
   ['에코', '노래방 하면 떠오르는 울려 퍼지는 소리. 간격이 짧으면 꽉 찬 느낌, 길면 산에서 외치는 느낌이에요.', ['echoMix', 'echoTime', 'echoFb']],
   ['리버브 (공간 울림)', '큰 홀에서 부르는 것처럼 소리를 부드럽게 감싸 줘요.', ['revMix', 'revSize']],
   ['EQ (음색)', '목소리가 답답하면 고음을, 얇으면 저음을 올려 보세요.', ['low', 'mid', 'high']],
+  ['숨소리·잡음 줄이기', '노래를 쉬는 동안 들어오는 숨소리, 방 잡음을 자동으로 줄여요. 노래 첫소리가 잘리면 문턱을 낮춰 주세요. 맨 왼쪽은 꺼짐이에요.', ['gate']],
   ['저음 잡음 컷', '책상 진동, 숨소리, 에어컨 웅웅거림 같은 낮은 잡음을 잘라내요. 보통 80~120Hz면 충분해요.', ['lowcut']],
   ['컴프레서 (소리 고르게)', '작게 부른 부분과 크게 지른 부분의 차이를 줄여요. 강도를 낮출수록 더 많이 눌러요.', ['thr', 'ratio']],
   ['목소리 키', '내 목소리 음높이를 반음 단위로 바꿔요. 재미용 기능이에요.', ['pitch'], true],
@@ -43,7 +45,7 @@ export const PRESETS = [
   ['라디오', '옛날 라디오처럼 가운데 소리만 남겨요.', { echoMix: 0, revMix: 5, lowcut: 300, low: -12, mid: 8, high: -12, thr: -35, ratio: 10 }],
 ];
 // 분위기를 바꿔도 유지하는 개인 값
-const PERSONAL = ['inGain', 'pitch', 'master', 'mrVol', 'mrKey'];
+const PERSONAL = ['inGain', 'pitch', 'master', 'mrVol', 'mrKey', 'gate'];
 
 const presetValues = i => ({ ...DEF, ...PRESETS[i][2] });
 export const V = { ...presetValues(settings.preset), ...settings.values };
@@ -53,6 +55,15 @@ if (isMobile() && !settings.mobileTuned) {
   V.mrVol = Math.min(V.mrVol, 50);
   V.inGain = Math.max(V.inGain, 200);
   settings.mobileTuned = true;
+  settings.values = { ...V };
+  saveSettings();
+}
+// 휴대폰 2차 조정: 자동 음량 조절이 울림 꼬리와 숨소리까지 키워서, 울림 적은 분위기 + 마이크 150% + 게이트로 시작해요.
+if (isMobile() && !settings.mobileTuned2) {
+  const keep = { mrVol: V.mrVol, pitch: V.pitch, master: V.master, mrKey: V.mrKey };
+  settings.preset = 4; // 또렷하게
+  Object.assign(V, presetValues(4), keep, { inGain: 150, gate: -50 });
+  settings.mobileTuned2 = true;
   settings.values = { ...V };
   saveSettings();
 }
@@ -79,7 +90,22 @@ const PITCH_SRC = `class PS extends AudioWorkletProcessor{
     if(o[c])o[c][s]=y}
    ph+=inc;ph-=Math.floor(ph);w=(w+1)%N}
   this.w=w;this.ph=ph;return true}}
-registerProcessor('ps',PS);`;
+registerProcessor('ps',PS);
+// 노이즈 게이트: 소리가 문턱보다 작으면 천천히 줄이고(-30dB), 커지면 빨리 열어요.
+class Gate extends AudioWorkletProcessor{
+ static get parameterDescriptors(){return[{name:'thr',defaultValue:-55,minValue:-100,maxValue:0}]}
+ constructor(){super();this.env=0;this.g=1;this.hold=0;const sr=sampleRate;
+  this.aEnv=Math.exp(-1/(0.005*sr));this.rEnv=Math.exp(-1/(0.08*sr));
+  this.aG=Math.exp(-1/(0.004*sr));this.rG=Math.exp(-1/(0.18*sr));this.holdN=Math.floor(0.14*sr);this.floor=Math.pow(10,-30/20)}
+ process(ins,outs,pr){const i=ins[0],o=outs[0];if(!i||!i.length)return true;
+  const thrDb=pr.thr[0],off=thrDb<=-80,thr=Math.pow(10,thrDb/20),n=i[0].length;
+  for(let s=0;s<n;s++){let x=0;for(let c=0;c<i.length;c++)x=Math.max(x,Math.abs(i[c][s]));
+   this.env=x>this.env?this.aEnv*this.env+(1-this.aEnv)*x:this.rEnv*this.env+(1-this.rEnv)*x;
+   let tgt=1;if(!off){if(this.env>=thr)this.hold=this.holdN;else if(this.hold>0)this.hold--;else tgt=this.floor}
+   this.g=tgt>this.g?this.aG*this.g+(1-this.aG)*tgt:this.rG*this.g+(1-this.rG)*tgt;
+   for(let c=0;c<i.length;c++)if(o[c])o[c][s]=i[c][s]*this.g}
+  return true}}
+registerProcessor('gate',Gate);`;
 
 function makeIR(ctx, sec) {
   const len = Math.max(1, Math.floor(ctx.sampleRate * sec)), ir = ctx.createBuffer(2, len, ctx.sampleRate), pre = Math.floor(ctx.sampleRate * 0.015);
@@ -101,7 +127,7 @@ export function ensureAudio() {
     const G = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
     const mkPitch = () => worklet ? new AudioWorkletNode(ctx, 'ps') : G(1);
     const a = {
-      ctx, worklet, inG: G(1), pitch: mkPitch(), hp: ctx.createBiquadFilter(), lowS: ctx.createBiquadFilter(), peak: ctx.createBiquadFilter(), highS: ctx.createBiquadFilter(), comp: ctx.createDynamicsCompressor(),
+      ctx, worklet, inG: G(1), pitch: mkPitch(), hp: ctx.createBiquadFilter(), lowS: ctx.createBiquadFilter(), peak: ctx.createBiquadFilter(), highS: ctx.createBiquadFilter(), comp: ctx.createDynamicsCompressor(), gate: worklet ? new AudioWorkletNode(ctx, 'gate') : G(1),
       dry: G(1), delay: ctx.createDelay(2), fb: G(.3), eLP: ctx.createBiquadFilter(), echoWet: G(.25), conv: ctx.createConvolver(), revWet: G(.25), master: G(.9), lim: ctx.createDynamicsCompressor(), mon: G(1),
       anIn: ctx.createAnalyser(), anOut: ctx.createAnalyser(), anMix: ctx.createAnalyser(), rec: ctx.createMediaStreamDestination(), mrPitch: mkPitch(), mrG: G(.8),
     };
@@ -109,9 +135,11 @@ export function ensureAudio() {
     a.eLP.type = 'lowpass'; a.eLP.frequency.value = 4500; a.comp.attack.value = 0.005; a.comp.release.value = 0.2; a.comp.knee.value = 8;
     a.anIn.fftSize = 2048; a.anOut.fftSize = 2048; a.anMix.fftSize = 256; a.anMix.smoothingTimeConstant = 0.75;
     a.inG.connect(a.anIn); a.inG.connect(a.pitch); a.pitch.connect(a.hp); a.hp.connect(a.lowS); a.lowS.connect(a.peak); a.peak.connect(a.highS); a.highS.connect(a.comp);
-    a.comp.connect(a.dry); a.dry.connect(a.master);
-    a.comp.connect(a.delay); a.delay.connect(a.eLP); a.eLP.connect(a.fb); a.fb.connect(a.delay); a.eLP.connect(a.echoWet); a.echoWet.connect(a.master);
-    a.comp.connect(a.conv); a.conv.connect(a.revWet); a.revWet.connect(a.master);
+    // 게이트는 효과(에코·리버브) 앞에 둬서, 숨소리가 울림으로 번지지 않게 해요.
+    a.comp.connect(a.gate);
+    a.gate.connect(a.dry); a.dry.connect(a.master);
+    a.gate.connect(a.delay); a.delay.connect(a.eLP); a.eLP.connect(a.fb); a.fb.connect(a.delay); a.eLP.connect(a.echoWet); a.echoWet.connect(a.master);
+    a.gate.connect(a.conv); a.conv.connect(a.revWet); a.revWet.connect(a.master);
     // 마지막 리미터: 볼륨을 크게 올려도 소리가 깨지지 않게 꼭대기만 눌러요.
     a.lim.threshold.value = -3; a.lim.knee.value = 0; a.lim.ratio.value = 20; a.lim.attack.value = 0.002; a.lim.release.value = 0.12;
     a.master.connect(a.lim);
@@ -132,7 +160,7 @@ function apply(k, now) {
   const v = +V[k], t = A.ctx.currentTime, set = (p, x) => now ? (p.value = x) : p.setTargetAtTime(x, t, 0.03);
   const pr = (node, x) => { if (A.worklet) set(node.parameters.get('ratio'), Math.pow(2, x / 12)); };
   ({
-    inGain: () => set(A.inG.gain, v / 100), pitch: () => pr(A.pitch, v), lowcut: () => set(A.hp.frequency, v), low: () => set(A.lowS.gain, v), mid: () => set(A.peak.gain, v), high: () => set(A.highS.gain, v),
+    inGain: () => set(A.inG.gain, v / 100), pitch: () => pr(A.pitch, v), lowcut: () => set(A.hp.frequency, v), gate: () => { if (A.worklet) set(A.gate.parameters.get('thr'), v); }, low: () => set(A.lowS.gain, v), mid: () => set(A.peak.gain, v), high: () => set(A.highS.gain, v),
     thr: () => set(A.comp.threshold, v), ratio: () => set(A.comp.ratio, v), echoMix: () => set(A.echoWet.gain, v / 100), echoTime: () => set(A.delay.delayTime, v / 1000), echoFb: () => set(A.fb.gain, v / 100),
     revMix: () => set(A.revWet.gain, v / 100 * 1.4), revSize: () => { clearTimeout(irT); irT = setTimeout(() => (A.conv.buffer = makeIR(A.ctx, v)), now ? 0 : 150); },
     master: () => set(A.master.gain, v / 100), mrVol: () => set(A.mrG.gain, v / 100), mrKey: () => pr(A.mrPitch, v),
