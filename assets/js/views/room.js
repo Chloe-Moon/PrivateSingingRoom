@@ -284,11 +284,14 @@ function renderGroups() {
     <div class="body" id="grp-${i}"><div><div class="inner">
       <p>${d}</p>
       ${ks.map(k => `<label class="sl"><span>${audio.SL[k][0]}<output data-o="${k}"></output></span><input type="range" data-k="${k}"></label>`).join('')}
-      ${i === 0 ? `<label class="toggle"><input type="checkbox" id="monChk">이어폰으로 내 목소리 듣기</label>` : ''}
+      ${i === 0 ? `<label class="toggle"><input type="checkbox" id="monChk">이어폰으로 내 목소리 듣기</label>
+      <label class="toggle"><input type="checkbox" id="vmChk">음성 모드 (휴대폰 마이크 크게)</label>
+      <p class="small" style="margin:4px 0 0 28px">휴대폰에서 목소리가 작으면 켜 두세요. 휴대폰의 통화용 마이크 처리를 써서 소리를 키워요. PC에서는 꺼 두는 게 소리가 더 자연스러워요.</p>` : ''}
       ${ks.includes('pitch') ? `<p class="small" id="pitchNote" hidden style="margin:10px 0 0">이 브라우저에서는 키 조절이 꺼져 있어요.</p>` : ''}
     </div></div></div>
   </div>`).join('');
   $('#monChk').checked = settings.monitor;
+  $('#vmChk').checked = audio.voiceMode();
 }
 $('#groups').addEventListener('click', e => {
   const b = e.target.closest('.grp > button'); if (!b) return;
@@ -297,6 +300,10 @@ $('#groups').addEventListener('click', e => {
   $$('#groups .grp').forEach((el, i) => { el.classList.toggle('open', i === openGroup); el.firstElementChild.setAttribute('aria-expanded', String(i === openGroup)); });
 });
 $('#groups').addEventListener('change', e => {
+  if (e.target.id === 'vmChk') {
+    audio.setVoiceMode(e.target.checked).then(() => toast(e.target.checked ? '음성 모드를 켰어요.' : '음성 모드를 껐어요.')).catch(err => toast(audio.micErrorText(err), 5000));
+    return;
+  }
   if (e.target.id !== 'monChk') return;
   settings.monitor = e.target.checked; saveSettings(); audio.setMonitor(settings.monitor);
 });
