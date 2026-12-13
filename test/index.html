@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노래방 음향 테스트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 밤의 노래방 방 안, 조명 꺼진 무대. 장난스럽지만 장비처럼 정확하게.
+   IDEA: 노래방 반주기/믹서 콘솔 - 채널마다 노브 대신 슬라이더.
+   PICTURE: 상단의 큰 실시간 파형 + 입력/출력 레벨 미터.
+   COLOUR and TYPE: 짙은 청록 #0e1c22 바탕, 산호 #ff6b5a 강조, 민트 #5fd3bc 보조. Do Hyeon 제목 + Noto Sans KR 본문.
+   LAYOUT: 위에서부터 시작 → 프리셋 → 효과 채널 → MR → 녹음 → 도움말. 600px 아래 한 줄로 쌓기. */
+:root{color-scheme:dark;--bg:#0e1c22;--panel:#14272f;--line:#24414c;--ink:#eef4f2;--mute:#9bb4b0;--acc:#ff6b5a;--sup:#5fd3bc;--warn:#ffcf5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;margin:0;line-height:1.1}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:28px;margin-bottom:6px}h3{font-size:22px}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.lead{color:var(--mute);max-width:68ch;margin:8px 0 0}
+.warn{background:#2b2612;border:1px solid #5c4d18;color:#ffe7a6;border-radius:10px;padding:10px 14px;margin-top:14px;font-size:15px}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:20px}
+.fig{position:relative;min-height:260px;background:#08141a;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig .tag{position:absolute;left:14px;top:10px;font-size:13px;color:var(--mute)}
+.ctl{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px;align-content:start}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input[type=text],input[type=file]{font:16px "Noto Sans KR",sans-serif;background:#0b171c;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;width:100%}
+button,.btn{font:600 16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#1d3640;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.main{background:var(--acc);border-color:var(--acc);color:#1a0b08}
+button.on{background:var(--sup);border-color:var(--sup);color:#06211c}
+button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.small{font-size:13px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{font-weight:400}
+.chips button.sel{border-color:var(--acc);color:var(--acc)}
+.pdesc{color:var(--mute);font-size:15px;margin-top:10px;min-height:1.5em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card p{margin:6px 0 12px;color:var(--mute);font-size:14px}
+.exp{font-size:12px;color:var(--warn);border:1px solid #5c4d18;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:middle;font-family:"Noto Sans KR",sans-serif}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin-bottom:10px;font-size:14px}
+.sl output{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--sup)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--acc);height:28px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.yt{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;margin-top:10px}
+.yt iframe,.yt>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+.yt .ph{display:grid;place-items:center;color:var(--mute);font-size:14px;padding:16px;text-align:center}
+audio{width:100%;margin-top:8px}
+.help li{margin-bottom:8px;color:var(--mute)}.help b{color:var(--ink)}
+.stat{font-variant-numeric:tabular-nums}
+@media(max-width:760px){.stage,.two{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+  <h1>노래방 음향 테스트</h1>
+  <p class="lead">마이크를 연결하고 내 목소리에 에코와 울림(리버브)을 걸어서 실시간으로 들어보는 기능 테스트 페이지예요. 반주(MR)는 유튜브 영상이나 내 컴퓨터의 음악 파일로 함께 틀 수 있어요.</p>
+  <div class="warn"><b>꼭 이어폰이나 헤드폰을 끼세요.</b> 스피커로 들으면 내 목소리가 다시 마이크로 들어가서 "삐-" 하는 하울링이 생겨요. 블루투스 이어폰은 소리가 0.1~0.3초 늦게 들릴 수 있어서, 유선 이어폰이 노래하기 훨씬 편해요.</div>
+
+  <div class="stage">
+    <div class="fig"><canvas id="scope"></canvas><span class="tag" id="scopeTag">마이크를 켜면 내 목소리 파형이 여기 보여요</span></div>
+    <div class="ctl">
+      <label class="f">마이크 선택 (블루투스 마이크도 여기에 나와요)
+        <select id="micSel"><option value="">기본 마이크</option></select></label>
+      <label class="f" id="outWrap">소리 나갈 곳 (이어폰/스피커)
+        <select id="outSel"><option value="">기본 출력</option></select></label>
+      <div class="row">
+        <button class="main" id="micBtn">마이크 켜기</button>
+        <button id="monBtn" disabled>내 목소리 듣기: 켜짐</button>
+      </div>
+      <div class="small stat" id="info">아직 시작 전이에요. 브라우저가 마이크 사용 허락을 물어보면 "허용"을 눌러주세요.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>원클릭 프리셋</h2>
+  <p class="lead">잘 모르겠으면 여기서 골라보세요. 고른 뒤 아래 슬라이더로 취향껏 조금씩 바꾸면 돼요.</p>
+  <div class="chips" id="presets"></div>
+  <div class="pdesc" id="pdesc"></div>
+  <div class="grid" id="cards"></div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>반주(MR) 틀기</h2>
+  <div class="two">
+    <div class="card">
+      <h3>유튜브 MR</h3>
+      <p>노래 제목으로 유튜브에서 MR을 찾은 뒤, 영상 주소를 복사해서 아래 칸에 붙여넣으세요.</p>
+      <div class="row"><input type="text" id="q" placeholder="예) 아이유 좋은 날" style="flex:1 1 180px"><a class="btn" id="searchA" href="https://www.youtube.com/results?search_query=MR" target="_blank" rel="noopener">유튜브에서 찾기</a></div>
+      <div class="row" style="margin-top:8px"><input type="text" id="url" placeholder="유튜브 주소 붙여넣기 (https://youtu.be/...)" style="flex:1 1 180px"><button id="loadYt">불러오기</button></div>
+      <div class="yt" id="ytBox"><div class="ph">영상을 불러오면 여기서 재생돼요</div></div>
+      <div class="sl" style="margin-top:10px"><span>유튜브 볼륨</span><output id="ytVolO">70%</output><input type="range" id="ytVol" min="0" max="100" value="70"></div>
+      <div class="small" id="ytMsg">유튜브 소리는 브라우저 보안 때문에 이 페이지의 효과를 거칠 수 없어요. 그래서 목소리(효과 적용)와 MR이 따로 나란히 재생돼요.</div>
+    </div>
+    <div class="card">
+      <h3>내 MR 파일 <span class="exp">더 많은 기능</span></h3>
+      <p>MP3 같은 음악 파일이 있으면 이쪽이 더 좋아요. 키(음높이)를 바꿀 수 있고, 녹음할 때 반주도 같이 담겨요.</p>
+      <input type="file" id="mrFile" accept="audio/*">
+      <audio id="mrEl" controls></audio>
+      <div id="mrSl"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>녹음해서 들어보기</h2>
+  <p class="lead">효과가 들어간 내 목소리를 녹음해요. 내 MR 파일로 틀었다면 반주도 같이 녹음되고, 유튜브 반주는 녹음에 담기지 않아요.</p>
+  <div class="row" style="margin-top:12px"><button id="recBtn" disabled>녹음 시작</button><span class="small stat" id="recInfo"></span></div>
+  <audio id="recEl" controls hidden></audio>
+  <div class="row" style="margin-top:8px"><a class="btn" id="recDl" hidden download="노래방-녹음.webm">녹음 파일 저장</a></div>
+</section>
+
+<section class="band help" style="padding-top:0">
+  <h2>알아두면 좋은 것</h2>
+  <ul>
+    <li><b>블루투스 마이크</b>는 컴퓨터/폰 설정에서 먼저 연결하면 위 "마이크 선택"에 나와요. 다만 블루투스 헤드셋은 마이크를 켜는 순간 음질이 전화 통화 수준으로 떨어지는 경우가 많아요(기기 문제라 웹에서 못 고쳐요).</li>
+    <li><b>지연(딜레이)</b>: 위 정보 줄의 "지연"이 대략 20ms 아래면 자연스럽고, 50ms를 넘으면 내 목소리가 늦게 들려서 노래하기 어색해요.</li>
+    <li><b>유튜브 영상이 안 나오면</b>: 영상 주인이 "다른 사이트에서 재생 금지"를 걸어둔 경우이거나, 이 파일을 더블클릭으로 열어서(주소가 file:// 로 시작) 유튜브가 막는 경우예요. 그럴 땐 "유튜브에서 열기" 버튼으로 다른 탭에 틀고 여기서는 마이크만 쓰면 돼요.</li>
+    <li><b>키 조절</b>은 실험 기능이라 많이 올리거나 내리면 소리가 살짝 울렁거릴 수 있어요.</li>
+  </ul>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const DEF={inGain:100,pitch:0,lowcut:80,low:0,mid:0,high:0,thr:-24,ratio:4,echoMix:25,echoTime:200,echoFb:30,revMix:25,revSize:2,master:90,mrVol:80,mrKey:0};
+const S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(localStorage.getItem('krk-set')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('krk-set',JSON.stringify(S))}catch(e){}};
+const pct=v=>v+'%',db=v=>(v>0?'+':'')+v+' dB',st=v=>(v>0?'+':'')+v+' 키',ms=v=>v+' ms';
+const SL={
+ inGain:['마이크 볼륨',0,300,5,pct],
+ pitch:['목소리 키',-6,6,1,st],
+ lowcut:['저음 잡음 컷',20,300,5,v=>v+' Hz'],
+ low:['저음 (따뜻함)',-12,12,1,db],
+ mid:['중고음 (또렷함)',-12,12,1,db],
+ high:['고음 (공기감, 반짝임)',-12,12,1,db],
+ thr:['적용 강도',-60,0,1,v=>v+' dB'],
+ ratio:['누르는 정도',1,20,0.5,v=>v+' : 1'],
+ echoMix:['에코 양',0,100,1,pct],
+ echoTime:['에코 간격',40,800,10,ms],
+ echoFb:['에코 반복 횟수',0,90,1,pct],
+ revMix:['울림 양',0,100,1,pct],
+ revSize:['공간 크기',0.3,6,0.1,v=>v.toFixed(1)+' 초'],
+ master:['전체 볼륨',0,150,1,pct],
+ mrVol:['MR 볼륨',0,150,1,pct],
+ mrKey:['MR 키',-6,6,1,st]
+};
+const CARDS=[
+ ['마이크 볼륨','마이크 소리가 너무 작거나 크면 여기서 맞춰요. 위 미터가 노래할 때 초록~노랑이면 적당해요.',['inGain','master']],
+ ['에코','노래방 하면 떠오르는 "울려 퍼지는" 소리. 내 목소리가 메아리처럼 반복돼요. 간격이 짧으면 꽉 찬 느낌, 길면 산에서 외치는 느낌이에요.',['echoMix','echoTime','echoFb']],
+ ['리버브 (공간 울림)','큰 홀이나 성당에서 노래하는 것처럼 소리를 감싸줘요. 에코보다 부드럽고 자연스러워서 전문 가수 녹음에 꼭 들어가요.',['revMix','revSize']],
+ ['EQ (음색 조절)','소리를 저음·중고음·고음으로 나눠서 키우거나 줄여요. 목소리가 답답하면 고음을, 얇으면 저음을 올려보세요.',['low','mid','high']],
+ ['저음 잡음 컷','책상 진동, 숨소리 "퍽" 소리, 에어컨 웅웅거림 같은 아주 낮은 잡음을 잘라내요. 보통 80~120Hz면 충분해요.',['lowcut']],
+ ['컴프레서 (소리 고르게)','작게 부른 부분과 크게 지른 부분의 차이를 줄여서 목소리가 고르게 들리게 해줘요. 강도를 낮출수록(왼쪽) 더 많이 눌러요.',['thr','ratio']],
+ ['목소리 키 조절','내 목소리 음높이를 반음 단위로 올리거나 내려요. 재미용 기능이에요.',['pitch'],1]
+];
+const PRE=[
+ ['원음','효과 없이 깨끗한 내 목소리. 다른 프리셋과 비교할 때 써보세요.',{echoMix:0,revMix:0,thr:-10,ratio:2}],
+ ['노래방','우리가 아는 그 노래방 소리. 에코가 확실하게 들어가요.',{echoMix:40,echoTime:170,echoFb:38,revMix:18,revSize:1.4,mid:2,high:2}],
+ ['발라드','부드럽고 넓은 울림. 감성 발라드나 느린 노래에 잘 어울려요.',{echoMix:15,echoTime:380,echoFb:25,revMix:45,revSize:3.5,low:1,high:3,thr:-28}],
+ ['콘서트홀','큰 공연장에서 부르는 느낌. 울림이 길게 남아요.',{echoMix:10,echoTime:300,echoFb:20,revMix:60,revSize:5}],
+ ['또렷하게 (랩/댄스)','울림을 줄이고 발음이 잘 들리게. 빠른 노래나 랩에 좋아요.',{echoMix:0,revMix:12,revSize:0.8,mid:5,high:2,lowcut:120,thr:-32,ratio:6}],
+ ['목욕탕','짧고 촘촘한 메아리가 많은 재미용 소리.',{echoMix:30,echoTime:90,echoFb:55,revMix:70,revSize:2.5}],
+ ['라디오/전화','옛날 라디오처럼 가운데 소리만 남겨요.',{echoMix:0,revMix:5,lowcut:300,low:-12,mid:8,high:-12,thr:-35,ratio:10}]
+];
+const slHTML=k=>{const[l,mn,mx,sp,f]=SL[k];return `<div class="sl"><label for="s_${k}">${l}</label><output id="o_${k}">${f(+S[k])}</output><input type="range" id="s_${k}" data-k="${k}" min="${mn}" max="${mx}" step="${sp}" value="${S[k]}"></div>`};
+$('cards').innerHTML=CARDS.map(([t,d,ks,x])=>`<div class="card"><h3>${t}${x?'<span class="exp">실험적</span>':''}</h3><p>${d}</p>${ks.map(slHTML).join('')}</div>`).join('');
+$('mrSl').innerHTML=slHTML('mrVol')+slHTML('mrKey')+'<div class="small">MR 키는 실험 기능이에요. 빠르기는 그대로 두고 음높이만 바꿔요.</div>';
+$('presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+
+let A=null; // audio graph
+const PITCH_SRC=`class PS extends AudioWorkletProcessor{
+ static get parameterDescriptors(){return[{name:'ratio',defaultValue:1,minValue:0.5,maxValue:2}]}
+ constructor(){super();this.N=8192;this.W=2048;this.b=[];this.w=0;this.ph=0}
+ process(ins,outs,pr){const i=ins[0],o=outs[0];if(!i||!i.length)return true;
+  const r=pr.ratio[0],N=this.N,W=this.W,n=i[0].length;
+  while(this.b.length<i.length)this.b.push(new Float32Array(N));
+  let w=this.w,ph=this.ph;const inc=(1-r)/W;
+  for(let s=0;s<n;s++){
+   for(let c=0;c<i.length;c++){const B=this.b[c];B[w]=i[c][s];
+    if(r===1){if(o[c])o[c][s]=i[c][s];continue}
+    let y=0;for(let k=0;k<2;k++){const p=(ph+k*0.5)%1,d=p*W+1,rp=(w-d+N)%N,i0=Math.floor(rp),f=rp-i0,g=Math.sin(Math.PI*p);
+     y+=(B[i0]*(1-f)+B[(i0+1)%N]*f)*g*g}
+    if(o[c])o[c][s]=y}
+   ph+=inc;ph-=Math.floor(ph);w=(w+1)%N}
+  this.w=w;this.ph=ph;return true}}
+registerProcessor('ps',PS);`;
+
+function makeIR(ctx,sec){const len=Math.max(1,Math.floor(ctx.sampleRate*sec)),ir=ctx.createBuffer(2,len,ctx.sampleRate),pre=Math.floor(ctx.sampleRate*0.015);
+ for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=pre;i<len;i++){const t=(i-pre)/(len-pre);d[i]=(Math.random()*2-1)*Math.pow(1-t,3.2)*(i<pre+400?(i-pre)/400:1)}}
+ return ir}
+
+async function initCtx(){
+ if(A)return A;
+ const ctx=new AudioContext({latencyHint:'interactive'});
+ let worklet=true;
+ try{const u=URL.createObjectURL(new Blob([PITCH_SRC],{type:'application/javascript'}));await ctx.audioWorklet.addModule(u)}catch(e){worklet=false}
+ const G=v=>{const g=ctx.createGain();g.gain.value=v;return g};
+ const mkPitch=()=>worklet?new AudioWorkletNode(ctx,'ps'):G(1);
+ const a={ctx,worklet,inG:G(1),pitch:mkPitch(),hp:ctx.createBiquadFilter(),lowS:ctx.createBiquadFilter(),peak:ctx.createBiquadFilter(),highS:ctx.createBiquadFilter(),comp:ctx.createDynamicsCompressor(),
+  dry:G(1),delay:ctx.createDelay(2),fb:G(.3),eLP:ctx.createBiquadFilter(),echoWet:G(.25),conv:ctx.createConvolver(),revWet:G(.25),master:G(.9),mon:G(1),
+  anIn:ctx.createAnalyser(),anOut:ctx.createAnalyser(),rec:ctx.createMediaStreamDestination(),mrPitch:mkPitch(),mrG:G(.8)};
+ a.hp.type='highpass';a.hp.Q.value=0.7;a.lowS.type='lowshelf';a.lowS.frequency.value=200;a.peak.type='peaking';a.peak.frequency.value=2800;a.peak.Q.value=0.9;a.highS.type='highshelf';a.highS.frequency.value=9000;
+ a.eLP.type='lowpass';a.eLP.frequency.value=4500;a.comp.attack.value=0.005;a.comp.release.value=0.2;a.comp.knee.value=8;
+ a.anIn.fftSize=2048;a.anOut.fftSize=2048;
+ a.inG.connect(a.anIn);a.inG.connect(a.pitch);a.pitch.connect(a.hp);a.hp.connect(a.lowS);a.lowS.connect(a.peak);a.peak.connect(a.highS);a.highS.connect(a.comp);
+ a.comp.connect(a.dry);a.dry.connect(a.master);
+ a.comp.connect(a.delay);a.delay.connect(a.eLP);a.eLP.connect(a.fb);a.fb.connect(a.delay);a.eLP.connect(a.echoWet);a.echoWet.connect(a.master);
+ a.comp.connect(a.conv);a.conv.connect(a.revWet);a.revWet.connect(a.master);
+ a.master.connect(a.anOut);a.master.connect(a.mon);a.mon.connect(ctx.destination);a.master.connect(a.rec);
+ a.mrPitch.connect(a.mrG);a.mrG.connect(ctx.destination);a.mrG.connect(a.rec);
+ A=a;Object.keys(S).forEach(k=>apply(k,true));
+ if(!worklet)$('info').textContent='이 브라우저에서는 키 조절이 꺼져 있어요. 나머지 효과는 정상이에요.';
+ $('recBtn').disabled=false;
+ if(S.out&&ctx.setSinkId)ctx.setSinkId(S.out).catch(()=>{});
+ return a}
+
+let irT=0;
+function apply(k,now){
+ if(!A)return;const v=+S[k],t=A.ctx.currentTime,set=(p,x)=>now?p.value=x:p.setTargetAtTime(x,t,0.03);
+ const pr=(node,x)=>{if(A.worklet)set(node.parameters.get('ratio'),Math.pow(2,x/12))};
+ ({inGain:()=>set(A.inG.gain,v/100),pitch:()=>pr(A.pitch,v),lowcut:()=>set(A.hp.frequency,v),low:()=>set(A.lowS.gain,v),mid:()=>set(A.peak.gain,v),high:()=>set(A.highS.gain,v),
+  thr:()=>set(A.comp.threshold,v),ratio:()=>set(A.comp.ratio,v),echoMix:()=>set(A.echoWet.gain,v/100),echoTime:()=>set(A.delay.delayTime,v/1000),echoFb:()=>set(A.fb.gain,v/100),
+  revMix:()=>set(A.revWet.gain,v/100*1.4),revSize:()=>{clearTimeout(irT);irT=setTimeout(()=>A.conv.buffer=makeIR(A.ctx,v),now?0:150)},
+  master:()=>set(A.master.gain,v/100),mrVol:()=>set(A.mrG.gain,v/100),mrKey:()=>pr(A.mrPitch,v)}[k]||(()=>{}))()}
+
+function setVal(k,v){S[k]=v;const e=$('s_'+k);if(e){e.value=v;$('o_'+k).textContent=SL[k][4](+v)}apply(k)}
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;setVal(k,+e.target.value);save();
+ document.querySelectorAll('#presets button').forEach(b=>b.classList.remove('sel'))});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.p];
+ const keep={inGain:S.inGain,pitch:S.pitch,master:S.master,mrVol:S.mrVol,mrKey:S.mrKey};
+ const nv=Object.assign({},DEF,p[2],keep);Object.keys(SL).forEach(k=>setVal(k,nv[k]));save();
+ document.querySelectorAll('#presets button').forEach(x=>x.classList.toggle('sel',x===b));$('pdesc').textContent=p[0]+': '+p[1]});
+
+// ---- mic ----
+let stream=null,src=null;
+async function listDevices(){
+ try{const ds=await navigator.mediaDevices.enumerateDevices();
+  const fill=(sel,kind,def,cur)=>{const opts=ds.filter(d=>d.kind===kind);sel.innerHTML=`<option value="">${def}</option>`+opts.map((d,i)=>`<option value="${d.deviceId.replace(/"/g,'&quot;')}">${(d.label||kind+' '+(i+1)).replace(/</g,'&lt;')}</option>`).join('');sel.value=cur||''};
+  fill($('micSel'),'audioinput','기본 마이크',S.mic);fill($('outSel'),'audiooutput','기본 출력',S.out)}catch(e){}}
+async function startMic(){
+ const a=await initCtx();await a.ctx.resume();
+ if(stream)stream.getTracks().forEach(t=>t.stop());if(src)src.disconnect();
+ const c={echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0};if(S.mic)c.deviceId={exact:S.mic};
+ stream=await navigator.mediaDevices.getUserMedia({audio:c});
+ src=a.ctx.createMediaStreamSource(stream);src.connect(a.inG);
+ await listDevices();
+ const tr=stream.getAudioTracks()[0];$('micBtn').textContent='마이크 끄기';$('micBtn').classList.remove('main');$('monBtn').disabled=false;
+ const lat=Math.round(((a.ctx.baseLatency||0)+(a.ctx.outputLatency||0))*1000);
+ $('info').textContent=`연결됨: ${tr.label||'마이크'} · 지연 약 ${lat||'?'}ms (브라우저 측정값, 블루투스 지연은 빠져 있을 수 있어요)`;
+ $('scopeTag').textContent='초록 = 내 원래 목소리, 산호색 = 효과가 들어간 소리'}
+function stopMic(){if(stream)stream.getTracks().forEach(t=>t.stop());if(src)src.disconnect();stream=src=null;
+ $('micBtn').textContent='마이크 켜기';$('micBtn').classList.add('main');$('info').textContent='마이크가 꺼졌어요.'}
+$('micBtn').addEventListener('click',async()=>{
+ if(stream){stopMic();return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('info').textContent='이 브라우저에서는 마이크를 쓸 수 없어요. 크롬이나 엣지 최신 버전에서 열어주세요.';return}
+ try{await startMic()}catch(e){$('info').textContent='마이크를 켜지 못했어요: '+(e.name==='NotAllowedError'?'마이크 권한이 거부됐어요. 주소창 왼쪽 자물쇠 아이콘에서 마이크를 "허용"으로 바꿔주세요.':e.name==='NotFoundError'?'연결된 마이크를 찾지 못했어요.':e.message)}});
+$('micSel').addEventListener('change',async e=>{S.mic=e.target.value;save();if(stream)try{await startMic()}catch(err){$('info').textContent='그 마이크로 바꾸지 못했어요: '+err.message}});
+$('outSel').addEventListener('change',async e=>{S.out=e.target.value;save();if(A&&A.ctx.setSinkId)try{await A.ctx.setSinkId(S.out)}catch(err){$('info').textContent='출력 장치를 바꾸지 못했어요.'}});
+if(!('setSinkId' in AudioContext.prototype))$('outWrap').hidden=true;
+$('monBtn').addEventListener('click',()=>{const on=A.mon.gain.value<0.5;A.mon.gain.setTargetAtTime(on?1:0,A.ctx.currentTime,0.02);
+ $('monBtn').textContent='내 목소리 듣기: '+(on?'켜짐':'꺼짐');$('monBtn').classList.toggle('on',!on)});
+navigator.mediaDevices&&navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',listDevices);
+listDevices();
+
+// ---- scope + meters ----
+const cv=$('scope'),g2=cv.getContext('2d');const bi=new Float32Array(2048),bo=new Float32Array(2048);let peakO=0;
+function draw(){requestAnimationFrame(draw);
+ const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr}
+ g2.setTransform(dpr,0,0,dpr,0,0);g2.clearRect(0,0,W,H);
+ const mw=Math.min(90,W*.16),sw=W-mw-20;
+ g2.strokeStyle='#1d3640';g2.lineWidth=1;g2.beginPath();g2.moveTo(0,H/2);g2.lineTo(sw,H/2);g2.stroke();
+ if(!A||!stream){return}
+ A.anIn.getFloatTimeDomainData(bi);A.anOut.getFloatTimeDomainData(bo);
+ const line=(b,col,lw)=>{g2.strokeStyle=col;g2.lineWidth=lw;g2.beginPath();for(let i=0;i<b.length;i+=2){const x=i/b.length*sw,y=H/2-b[i]*H*.42;i?g2.lineTo(x,y):g2.moveTo(x,y)}g2.stroke()};
+ line(bi,'rgba(95,211,188,.55)',1.5);line(bo,'#ff6b5a',2);
+ const rms=b=>{let s=0;for(let i=0;i<b.length;i++)s+=b[i]*b[i];return Math.sqrt(s/b.length)};
+ const lv=x=>Math.max(0,Math.min(1,(20*Math.log10(x+1e-6)+60)/60));
+ const li=lv(rms(bi)),lo=lv(rms(bo));peakO=Math.max(lo,peakO-0.01);
+ const bar=(x,v,lab)=>{const bh=H-46,y=24+bh*(1-v);const gr=g2.createLinearGradient(0,24+bh,0,24);gr.addColorStop(0,'#5fd3bc');gr.addColorStop(.7,'#ffcf5a');gr.addColorStop(1,'#ff6b5a');
+  g2.fillStyle='#132a32';g2.fillRect(x,24,mw/2-6,bh);g2.fillStyle=gr;g2.fillRect(x,y,mw/2-6,24+bh-y);g2.fillStyle='#9bb4b0';g2.font='12px "Noto Sans KR",sans-serif';g2.fillText(lab,x,H-8)};
+ bar(sw+14,li,'입력');bar(sw+14+mw/2,lo,'출력');
+ const red=A.comp.reduction;g2.fillStyle='#9bb4b0';g2.font='13px "Noto Sans KR",sans-serif';g2.fillText('컴프레서 '+(typeof red==='number'?red.toFixed(1):'0')+' dB',14,H-10);
+ if(lo>0.97){g2.fillStyle='#ff6b5a';g2.fillText('소리가 너무 커요! 볼륨을 줄이세요',14,44)}}
+draw();
+
+// ---- MR file ----
+let mrSrc=null;
+$('mrFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const a=await initCtx();await a.ctx.resume();
+ const el=$('mrEl');el.src=URL.createObjectURL(f);if(!mrSrc){mrSrc=a.ctx.createMediaElementSource(el);mrSrc.connect(a.mrPitch)}});
+$('mrEl').addEventListener('play',()=>A&&A.ctx.resume());
+
+// ---- YouTube ----
+let yt=null,ytReady=null;const isFile=location.protocol==='file:';
+const ytId=s=>{s=s.trim();const m=s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/);return m?m[1]:/^[\w-]{11}$/.test(s)?s:null};
+function loadApi(){if(ytReady)return ytReady;ytReady=new Promise((res,rej)=>{window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=rej;document.head.appendChild(s)});return ytReady}
+const q=$('q');q.addEventListener('input',()=>$('searchA').href='https://www.youtube.com/results?search_query='+encodeURIComponent((q.value+' MR 노래방').trim()));
+function ytFallback(id,why){$('ytMsg').innerHTML='';const p=document.createElement('span');p.textContent=why+' ';const a=document.createElement('a');a.className='btn';a.target='_blank';a.rel='noopener';a.href='https://www.youtube.com/watch?v='+id;a.textContent='유튜브에서 열기';$('ytMsg').append(p,a)}
+$('loadYt').addEventListener('click',async()=>{const id=ytId($('url').value);if(!id){$('ytMsg').textContent='유튜브 주소를 알아보지 못했어요. 영상 페이지 주소를 그대로 붙여넣어 주세요.';return}
+ if(A)A.ctx.resume();
+ try{await loadApi()}catch(e){ytFallback(id,'유튜브 플레이어를 불러오지 못했어요(인터넷 연결 확인).');return}
+ if(yt){yt.loadVideoById(id);return}
+ $('ytBox').innerHTML='<div id="ytP"></div>';
+ const pv={playsinline:1,rel:0};if(!isFile)pv.origin=location.origin;
+ yt=new YT.Player('ytP',{videoId:id,playerVars:pv,events:{onReady:()=>yt.setVolume(+$('ytVol').value),onError:ev=>{
+  const c=ev.data,why=(c===101||c===150)?'이 영상은 주인이 다른 사이트에서 재생을 막아뒀어요. 다른 MR 영상을 고르거나':c===153?'파일을 직접 열어서 유튜브가 재생을 막았어요(오류 153).':'영상을 재생하지 못했어요(오류 '+c+').';ytFallback(id,why)}}});
+ $('ytMsg').textContent=isFile?'주소가 file:// 이라서 유튜브가 막을 수도 있어요. 안 나오면 아래에 "유튜브에서 열기" 버튼이 생겨요.':'목소리와 MR이 따로 나란히 재생돼요. 유튜브 볼륨으로 반주 크기를 맞춰보세요.'});
+$('ytVol').addEventListener('input',e=>{$('ytVolO').textContent=e.target.value+'%';if(yt&&yt.setVolume)yt.setVolume(+e.target.value)});
+
+// ---- recording ----
+let mr=null,chunks=[],recT=0,recStart=0;
+$('recBtn').addEventListener('click',()=>{
+ if(mr&&mr.state==='recording'){mr.stop();return}
+ if(!window.MediaRecorder){$('recInfo').textContent='이 브라우저는 녹음을 지원하지 않아요.';return}
+ chunks=[];mr=new MediaRecorder(A.rec.stream);mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ mr.onstop=()=>{clearInterval(recT);const b=new Blob(chunks,{type:mr.mimeType||'audio/webm'}),u=URL.createObjectURL(b);
+  $('recEl').src=u;$('recEl').hidden=false;$('recDl').href=u;$('recDl').hidden=false;$('recBtn').textContent='다시 녹음';$('recBtn').classList.remove('main');$('recInfo').textContent='녹음 완료! 아래에서 들어보세요.'};
+ mr.start();recStart=Date.now();$('recBtn').textContent='녹음 멈추기';$('recBtn').classList.add('main');
+ recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);$('recInfo').textContent='녹음 중 '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},500)});
+}
+</script>
+</body>
+</html>
